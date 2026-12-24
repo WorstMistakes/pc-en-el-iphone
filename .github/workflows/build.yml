@@ -3,7 +3,7 @@ name: Compilar app
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [main, prueba-xcode-26]
     paths-ignore: ["**.md"]
 
 permissions:
@@ -15,7 +15,7 @@ concurrency:
 
 jobs:
   build:
-    runs-on: xcode-27
+    runs-on: macos-26
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
