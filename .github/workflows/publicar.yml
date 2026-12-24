@@ -1,0 +1,32 @@
+name: Publicar IPA
+
+on:
+  push:
+    branches: [main]
+    paths: [".github/workflows/publicar.yml"]
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: Compilación de la que se toma el IPA
+        required: true
+
+permissions:
+  actions: read
+  contents: write
+
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      RUN_ID: ${{ inputs.run_id || '51533879992' }}
+    steps:
+      - name: Publicar como versión de prueba
+        run: |
+          gh run download "$RUN_ID" -R "$GITHUB_REPOSITORY" -n app-ipa
+          SHA=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID" --jq .head_sha)
+          mv app.ipa PC-en-el-iPhone.ipa
+          gh release create "prueba-$RUN_ID" PC-en-el-iPhone.ipa \
+            -R "$GITHUB_REPOSITORY" --prerelease --target "$SHA" \
+            --title "Versión de prueba" \
+            --notes "App sin firmar, para instalar con Sideloadly. Basada en VoidLink y Moonlight (GPL-3.0)."
