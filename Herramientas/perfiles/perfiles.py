@@ -1,4 +1,4 @@
-"""Agrega los perfiles GTA 4 y Balatro a los disenos incluidos en la app."""
+"""Agrega los perfiles GTA 4, Balatro y Tales of Zestiria a los disenos incluidos en la app."""
 import sys, plistlib, copy
 sys.path.insert(0,__import__('os').path.dirname(__file__))
 from dec import unpack, unarch
@@ -10,8 +10,10 @@ O=root['$objects']; blobs=[O[u.data] for u in O[1]['NS.objects']]
 names=[unarch(b)['name'] for b in blobs]
 base=blobs[names.index('=kbmfps')]
 def tmpl(name):
-    for b in unarch(base)['buttonStates']:
-        if unarch(b)['name']==name: return b
+    # los de teclado salen de =kbmfps; los sticks, de los disenos de mando
+    for d in ('=kbmfps','=vGamepad2','=vGamepad3'):
+        for b in unarch(blobs[names.index(d)])['buttonStates']:
+            if unarch(b)['name']==name: return b
 def widget(seq,parent,cmd,alias,x,y,w,h=None,shape='round',mode=0,bg=.5,mouse=0,sens=1.0,folded=False,reveal=0,kids=(),float_=False,src='F',vib=0):
     p=plistlib.loads(tmpl(src)); o=p['$objects']; s=o[1]
     def ref(k,v): o.append(v); s[k]=UID(len(o)-1)
@@ -69,13 +71,29 @@ gta=[widget(PIE,-1,'FOLDER','A pie',.40,.075,720,400,'square',4,.5,folded=False,
  widget(AUTO,-1,'FOLDER','Auto',.48,.075,720,400,'square',4,.5,folded=True,reveal=1,kids=[*range(40,48),50])]+pie+auto+\
  menu(70,.32,.075,(.07,.17,.27),(.28,.41))
 bal=[widget(1,-1,'M_RIGHT','Soltar',.955,.5,640,mode=2),widget(2,-1,'ESC','Pausa',.955,.2,640,mode=2)]+menu(70,.045,.2,(.14,.24,.34),(.2,.33))
-new=[profile('GTA 4',1,gta,PIE),profile('Balatro',ABS:=int(sys.argv[3]),bal)]
+# Zestiria usa mando: el juego muestra A/B/X/Y y asi andan tambien los menus
+TX=(.40,.50,.60); TY=(.24,.37,.50)
+zes=[widget(1,-1,'LSPAD','Moverte',.17,.64,3000,3000,'largeSquare',0,.001,sens=.588,float_=True,src='LSPAD'),
+ widget(2,-1,'RSVPAD','Cámara',.69,.5,6200,4600,'largeSquare',0,.001,sens=6.03,src='RSVPAD'),
+ widget(3,-1,'OSCB','B Atacar',.925,.60,1050,mode=2),
+ widget(4,-1,'OSCA','A Artes',.845,.86,900,mode=2),
+ widget(5,-1,'OSCX','X Guardia',.785,.60,900,mode=2),
+ widget(6,-1,'OSCY','Y',.865,.35,640,mode=2),
+ widget(7,-1,'RB','RB Blanco',.955,.33,720,mode=2),
+ widget(8,-1,'RT','RT Blast',.945,.89,720,mode=2),
+ widget(9,-1,'LB','LB Fusión',.955,.115,720,mode=2),
+ widget(10,-1,'LT','LT',.72,.86,640,mode=2),
+ widget(20,-1,'FOLDER','Serafines',.42,.075,900,400,'square',4,.5,folded=True,kids=range(21,30))]
+zes+=panel(20,21,TX,TY,[('OSCSELECT','Select'),('OSCUP','▲'),('OSCSTART','Start'),('OSCLEFT','◀'),('OSCDOWN','▼'),('OSCRIGHT','▶'),
+ ('OSCL3','L3'),('OSCR3','R3'),('ENTER','Enter')],mode=2)
+zes+=menu(70,.32,.075,(.07,.17,.27),(.28,.41))
+new=[profile('GTA 4',1,gta,PIE),profile('Balatro',ABS:=int(sys.argv[3]),bal),profile('Tales of Zestiria',1,zes)]
 arr=O[1]['NS.objects']
 for i,b in enumerate(new): O.append(b); arr.insert(1+i,UID(len(O)-1))
 open(DST,'wb').write(enc(root))
 # control
 W,H=852,393
-for b in unarch(open(DST,'rb').read())[1:3]:
+for b in unarch(open(DST,'rb').read())[1:4]:
     p=unarch(b); ws=[unarch(x) for x in p['buttonStates']]; by={w['sequence']:w for w in ws}
     assert len(by)==len(ws)
     for w in ws:
@@ -84,7 +102,7 @@ for b in unarch(open(DST,'rb').read())[1:3]:
     def box(w):
         x,y=map(float,w['position'].strip('{}').split(',')); return x*W,y*H,w['widthFactor']*W/1e4/2,w['heightFactor']*W/1e4/2,w['widgetShape']
     vis=lambda w,open_: w['parentSequence']==-1 or w['parentSequence'] in open_
-    for op in ([1],[1,20],[1,70],[2],[2,50],[2,70],[70]):
+    for op in ([1],[1,20],[1,70],[2],[2,50],[2,70],[70],[20]):
         v=[w for w in ws if vis(w,op) and w['widgetShape']!='largeSquare']
         for i,a in enumerate(v):
             x,y,rx,ry,s=box(a)

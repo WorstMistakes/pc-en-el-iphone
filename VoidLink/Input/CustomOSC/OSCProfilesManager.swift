@@ -37,6 +37,7 @@ class OSCProfilesManager: NSObject {
     // private static let widgetProfileUpdatedKey = "widgetProfileUpdated-20261210"
     // private static let widgetProfileUpdatedKey = "widgetProfileUpdated-20261215"
     private static let widgetProfileUpdatedKey = "widgetProfileUpdated-20261220"
+    private static let zestiriaProfileAddedKey = "bundledProfileAdded-TalesOfZestiria"
 
     private static var sharedInstance: OSCProfilesManager?
     private static var onScreenWidgetViews: NSMutableSet?
@@ -328,6 +329,36 @@ class OSCProfilesManager: NSObject {
         }
     }
 
+    /// Adds bundled profiles introduced after the user's first import, without
+    /// touching, renaming or reselecting the ones already on the device.
+    private func addNewBundledProfilesIfNeeded() {
+        let defaults = UserDefaults.standard
+        guard PublicUtils.isIPhone, !PublicUtils.isFoldableRAMCached,
+              !defaults.bool(forKey: Self.zestiriaProfileAddedKey) else { return }
+
+        let profiles = getAllProfiles()
+        guard profiles.count > 0 else { return }
+
+        let name = "Tales of Zestiria"
+        if !profiles.contains(where: { ($0 as? OSCProfile)?.name == name }) {
+            guard let url = Bundle.main.url(forResource: "widgetTemplatesIPhone", withExtension: "bin"),
+                  let fileData = try? Data(contentsOf: url, options: .mappedIfSafe),
+                  let payload = try? ProfileFileContainer.unpackedData(from: fileData),
+                  let encoded = try? NSKeyedUnarchiver.unarchivedObject(ofClasses: [NSMutableData.self, NSMutableArray.self], from: payload) as? NSMutableArray,
+                  let template = decodeProfiles(from: encoded).compactMap({ $0 as? OSCProfile }).first(where: { $0.name == name })
+            else { return }
+
+            Self.prepareBundledTemplateForImport(template)
+            template.isSelected = false
+            profiles.insert(template, at: 1)
+            persistProfiles(profiles)
+
+            let templateNames = defaults.stringArray(forKey: Self.templateProfileNamesKey) ?? []
+            defaults.set(Array(Set(templateNames + [name])).sorted(), forKey: Self.templateProfileNamesKey)
+        }
+        defaults.set(true, forKey: Self.zestiriaProfileAddedKey)
+    }
+
     /*
     func updateDefaultTemplates() {
         guard let filePath = Bundle.main.path(forResource: isIPhone() ? "widgetTemplatesIPhone" : "widgetTemplates", ofType: "bin") else {
@@ -401,9 +432,10 @@ class OSCProfilesManager: NSObject {
     }
 
     func getSelectedProfile() -> OSCProfile {
-        var profiles = getAllProfiles()
         let defaults = UserDefaults.standard
         let needImportDefaultTemplates = defaults.object(forKey: Self.widgetProfileUpdatedKey) == nil
+        if !needImportDefaultTemplates { addNewBundledProfilesIfNeeded() }
+        var profiles = getAllProfiles()
         
         var selectedIndex: UInt32 = 0
         for case let profile as OSCProfile in profiles where profile.isSelected {
